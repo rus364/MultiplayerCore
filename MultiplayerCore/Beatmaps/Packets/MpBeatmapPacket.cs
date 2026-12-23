@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using LiteNetLib.Utils;
 using MultiplayerCore.Beatmaps.Abstractions;
 using MultiplayerCore.Beatmaps.Serializable;
@@ -35,7 +35,7 @@ namespace MultiplayerCore.Beatmaps.Packets
             levelAuthorName = beatmap.LevelAuthorName;
             beatsPerMinute = beatmap.BeatsPerMinute;
             songDuration = beatmap.SongDuration;
-            characteristicName = beatmapKey.beatmapCharacteristic.serializedName;
+            characteristicName = beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree");
             difficulty = beatmapKey.difficulty;
             if (beatmap.Requirements.TryGetValue(characteristicName, out var requirementSet))
                 requirements = requirementSet;

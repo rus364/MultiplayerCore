@@ -1,26 +1,29 @@
-﻿using SiraUtil.Affinity;
+using SiraUtil.Affinity;
 
 namespace MultiplayerCore.Patchers
 {
     internal class ModeSelectionPatcher : IAffinity
     {
+        private string _lastQuickUrl = string.Empty;
         private string _lastStatusUrl = string.Empty;
 
+        private readonly MultiplayerCore.Patchers.NetworkConfigPatcher _server;
         private readonly INetworkConfig _networkConfig;
 
         internal ModeSelectionPatcher(
-            INetworkConfig networkConfig)
+            MultiplayerCore.Patchers.NetworkConfigPatcher server, INetworkConfig networkConfig)
         {
             _networkConfig = networkConfig;
+            _server = server;
         }
 
         [AffinityPrefix]
         [AffinityPatch(typeof(MultiplayerStatusModel), nameof(MultiplayerStatusModel.IsAvailabilityTaskValid))]
         private bool IsAvailabilityTaskValid(ref bool __result)
         {
-            if (_networkConfig.multiplayerStatusUrl == _lastStatusUrl)
+            if ((_server.MasterServerStatusUrl ?? _networkConfig.graphApiBaseUrl) == _lastStatusUrl)
                 return true;
-            _lastStatusUrl = _networkConfig.multiplayerStatusUrl;
+            _lastStatusUrl = (_server.MasterServerStatusUrl ?? _networkConfig.graphApiBaseUrl);
             __result = false;
             return false;
         }
@@ -29,9 +32,9 @@ namespace MultiplayerCore.Patchers
         [AffinityPatch(typeof(QuickPlaySetupModel), nameof(QuickPlaySetupModel.IsQuickPlaySetupTaskValid))]
         private bool IsQuickplaySetupTaskValid(ref bool __result)
         {
-            if (_networkConfig.multiplayerStatusUrl == _lastStatusUrl)
+            if ((_server.QuickPlaySetupUrl ?? _networkConfig.graphApiBaseUrl) == _lastQuickUrl)
                 return true;
-            _lastStatusUrl = _networkConfig.multiplayerStatusUrl;
+            _lastQuickUrl = (_server.QuickPlaySetupUrl ?? _networkConfig.graphApiBaseUrl);
             __result = false;
             return false;
         }

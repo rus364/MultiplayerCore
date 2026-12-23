@@ -15,17 +15,23 @@ namespace MultiplayerCore.Objects
 
         public ILevelGameplaySetupData? CurrentLoadingData => _gameplaySetupData;
 
-        internal readonly IMultiplayerSessionManager _sessionManager;
+        internal readonly IBeatSaberMultiplayerSessionManager _sessionManager;
 		internal readonly MpLevelDownloader _levelDownloader;
 		internal readonly MpEntitlementChecker _entitlementChecker;
 		internal readonly IMenuRpcManager _rpcManager;
 		internal readonly SiraLog _logger;
 
+        private readonly Patchers.NetworkConfigPatcher _network;
+        private bool _serverStarted;
+        private long? _firstStateRequest;
+        private long _nextStateRequest;
+
         internal MpLevelLoader(
-            IMultiplayerSessionManager sessionManager,
+            IBeatSaberMultiplayerSessionManager sessionManager,
             MpLevelDownloader levelDownloader,
             NetworkPlayerEntitlementChecker entitlementChecker,
             IMenuRpcManager rpcManager,
+            Patchers.NetworkConfigPatcher network,
             SiraLog logger)
         {
             _sessionManager = sessionManager;
@@ -33,12 +39,16 @@ namespace MultiplayerCore.Objects
             _entitlementChecker = (entitlementChecker as MpEntitlementChecker)!;
             _rpcManager = rpcManager;
             _logger = logger;
+            _network = network;
         }
 
         [UsedImplicitly]
         public void LoadLevel_override(string levelId)
         {
-			var levelHash = Utilities.HashForLevelID(levelId);
+            _serverStarted = false;
+            _firstStateRequest = null;
+            _nextStateRequest = 0;
+            var levelHash = Utilities.HashForLevelID(levelId);
             
             if (levelHash == null)
             {
@@ -54,6 +64,39 @@ namespace MultiplayerCore.Objects
                 _getBeatmapLevelResultTask = DownloadBeatmapLevelAsync(levelId, _getBeatmapCancellationTokenSource.Token);
         }
 
+        // The host may still be in Lobby when the local countdown expires.
+        // Starting the scene then causes the game to exit on its first state reply.
+        internal bool HostStarted()
+        {
+            if (!_network.IsOverridingApi || !_sessionManager.isConnected || _serverStarted) return true;
+            long now = Environment.TickCount & int.MaxValue;
+            if (!_firstStateRequest.HasValue || now < _firstStateRequest.Value)
+            {
+                _firstStateRequest = now;
+                _nextStateRequest = now;
+            }
+            if (now - _firstStateRequest.Value >= 6000)
+            {
+                _logger.Warn("No game state confirmation in 6 s, returning to normal scene checks");
+                return true;
+            }
+            if (now >= _nextStateRequest)
+            {
+                _nextStateRequest = now + 500;
+                _rpcManager.GetMultiplayerGameState();
+            }
+            return false;
+        }
+
+        internal void OnHostState(string sender, MultiplayerGameState state)
+        {
+            if (!_firstStateRequest.HasValue || _serverStarted || state != MultiplayerGameState.Game ||
+                _loaderState != MultiplayerBeatmapLoaderState.WaitingForCountdown ||
+                _sessionManager.connectionOwner?.userId != sender) return;
+            _serverStarted = true;
+            _logger.Info("Host confirmed gameplay, transitioning to the level");
+        }
+
         internal void ReportLoadedChart()
         {
             var key = _gameplaySetupData.beatmapKey;
@@ -61,7 +104,7 @@ namespace MultiplayerCore.Objects
                 SongCore.Collections.GetCustomLevelSongDifficultyData(key)?.additionalDifficultyData?._requirements;
             ReportLoadStatus(_rpcManager, key, ref _beatmapLevelData, required, SongCore.Collections.capabilities);
             if (_beatmapLevelData == null)
-                _logger.Warn($"Cannot play {key.levelId} ({key.beatmapCharacteristic.serializedName}, {key.difficulty})");
+                _logger.Warn($"Cannot play {key.levelId} ({key.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree")}, {key.difficulty})");
         }
 
         private static void ReportLoadStatus(IMenuRpcManager rpc, BeatmapKey key, ref IBeatmapLevelData? data,
@@ -86,18 +129,18 @@ namespace MultiplayerCore.Objects
             // Download from BeatSaver
             var success = await _levelDownloader.TryDownloadLevel(levelId, cancellationToken, this);
             if (!success)
-                return LoadBeatmapLevelDataResult.Error;
+                return LoadBeatmapLevelDataResult.BeatmapLevelDataNotFound;
 
             // Reload custom level set
             _logger.Debug("Reloading custom level collection...");
             while (!SongCore.Loader.AreSongsLoaded)
             {
-                await Task.Delay(25);
+                await Task.Delay(25, cancellationToken);
 			}
             
 			// Load level data
 			var method = AccessTools.Method(_beatmapLevelsModel.GetType(), nameof(_beatmapLevelsModel.LoadBeatmapLevelDataAsync));
-			LoadBeatmapLevelDataResult loadResult = LoadBeatmapLevelDataResult.Error;
+			LoadBeatmapLevelDataResult loadResult = LoadBeatmapLevelDataResult.BeatmapLevelDataNotFound;
 			if (method != null)
 			{
 				if (method.GetParameters().Length > 2)

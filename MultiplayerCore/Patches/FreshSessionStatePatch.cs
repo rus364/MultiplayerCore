@@ -18,7 +18,7 @@ namespace MultiplayerCore.Patches
         }
 
         // StartSession can reuse the existing manager without initializing a new session.
-        private static void Prefix(IMultiplayerSessionManager ____multiplayerSessionManager)
+        private static void Prefix(IBeatSaberMultiplayerSessionManager ____multiplayerSessionManager)
         {
             ____multiplayerSessionManager.SetLocalPlayerState("finished_level", false);
             ____multiplayerSessionManager.SetLocalPlayerState("was_active_at_level_start", false);

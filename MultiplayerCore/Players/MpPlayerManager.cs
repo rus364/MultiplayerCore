@@ -1,4 +1,4 @@
-﻿using MultiplayerCore.Networking;
+using MultiplayerCore.Networking;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -13,30 +13,30 @@ namespace MultiplayerCore.Players
 
         public IReadOnlyDictionary<string, MpPlayerData> Players => _playerData;
 
-        private UserInfo _localPlayerInfo = null!;
+        private OculusStudios.Platform.Core.IPlatformUser _localPlayerInfo = null!;
         private ConcurrentDictionary<string, MpPlayerData> _playerData = new();
 
         private readonly MpPacketSerializer _packetSerializer;
-        private readonly IMultiplayerSessionManager _sessionManager;
-        private readonly IPlatformUserModel _platformUserModel;
+        private readonly IBeatSaberMultiplayerSessionManager _sessionManager;
+        private readonly OculusStudios.Platform.Core.IPlatform _platformUserModel;
 
         internal MpPlayerManager(
             MpPacketSerializer packetSerializer,
-            IMultiplayerSessionManager sessionManager,
-            IPlatformUserModel platformUserModel)
+            IBeatSaberMultiplayerSessionManager sessionManager,
+            OculusStudios.Platform.Core.IPlatform platformUserModel)
         {
             _packetSerializer = packetSerializer;
             _sessionManager = sessionManager;
             _platformUserModel = platformUserModel;
         }
 
-        public async void Initialize()
+        public void Initialize()
         {
             _sessionManager.SetLocalPlayerState("modded", true);
             _packetSerializer.RegisterCallback<MpPlayerData>(HandlePlayerData);
             //_sessionManager.playerConnectedEvent += HandlePlayerConnected;
 
-            _localPlayerInfo = await _platformUserModel.GetUserInfo(CancellationToken.None);
+            _localPlayerInfo = _platformUserModel.user;
         }
 
         public void Dispose()

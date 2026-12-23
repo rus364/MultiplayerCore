@@ -80,10 +80,10 @@ namespace MultiplayerCore.Objects
             _logger.Debug($"'{player.userId}' selected song '{packet.levelHash}'.");
             
             var beatmap = _beatmapLevelProvider.GetBeatmapFromPacket(packet);
-            var characteristic = _beatmapCharacteristicCollection.GetBeatmapCharacteristicBySerializedName(packet.characteristicName);
+            if (!System.Enum.TryParse<BeatmapCharacteristic>(packet.characteristicName.Replace("360Degree","Degree360").Replace("90Degree","Degree90"), out var characteristic)) return;
 
             PutPlayerPacket(player.userId, packet);
-            base.SetPlayerBeatmapLevel(player.userId, new BeatmapKey(beatmap.LevelID, characteristic, packet.difficulty));
+            base.SetPlayerBeatmapLevel(player.userId, new BeatmapKey(beatmap.LevelID, GameplayType.BeatSaber, characteristic, packet.difficulty));
         }
 
         private new void HandleMenuRpcManagerGetRecommendedBeatmap(string userId)
@@ -135,7 +135,7 @@ namespace MultiplayerCore.Objects
             {
                 // Preserve our accepted chart when the recommending player moves on.
                 // Rebuild only when the stored packet describes a different key.
-                var characteristic = beatmapKey.beatmapCharacteristic.serializedName;
+                var characteristic = beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree");
                 packet = GetPlayerPacket(localUserId);
                 if (packet == null || !string.Equals(packet.levelHash, levelHash, StringComparison.OrdinalIgnoreCase)
                     || packet.characteristicName != characteristic)

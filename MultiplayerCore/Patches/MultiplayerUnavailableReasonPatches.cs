@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using Hive.Versioning;
 using IPA.Loader;
 using IPA.Utilities;
@@ -64,7 +64,7 @@ namespace MultiplayerCore.Patches
             if (multiplayerUnavailableReason == (MultiplayerUnavailableReason)5)
             {
                 var metadata = PluginManager.GetPluginFromId(_requiredMod);
-                __result = $"Multiplayer Unavailable\nMod {metadata.Name} is missing or out of date\nPlease install version {_requiredVersion} or newer";
+                __result = $"Multiplayer Unavailable\nMod {metadata?.Name ?? _requiredMod} is missing or out of date\nPlease install version {_requiredVersion} or newer";
                 return false;
             }
             if (multiplayerUnavailableReason == (MultiplayerUnavailableReason)6)

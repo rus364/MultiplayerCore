@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using BeatSaverSharp;
 using HarmonyLib;
@@ -28,7 +28,7 @@ namespace MultiplayerCore
         {
             _harmony = new Harmony(ID);
             _metadata = pluginMetadata;
-            _beatsaver = new BeatSaver(ID, new Version(_metadata.HVersion.ToString()));
+            _beatsaver = new BeatSaver(ID, typeof(Plugin).Assembly.GetName().Version);
             Logger = logger;
 
             zenjector.UseMetadataBinder<Plugin>();
@@ -49,6 +49,7 @@ namespace MultiplayerCore
               SongCore.Utilities.Utils.LoadSpriteFromResources("MultiplayerCore.Icons.MpFolder.png")
             );
             _harmony.PatchAll(_metadata.Assembly);
+            Patches.HeckMultiplayerData.Install(_harmony);
         }
 
         [OnDisable]

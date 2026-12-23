@@ -1,4 +1,6 @@
-﻿using IgnoranceCore;
+using BGNet.Core.GameLift;
+using IgnoranceCore;
+using MultiplayerCore.Objects;
 using SiraUtil.Affinity;
 using SiraUtil.Logging;
 
@@ -20,7 +22,7 @@ namespace MultiplayerCore.Patchers
         public int? PartyPort { get; set; }
         public int? MultiplayerPort { get; set; }
         /// <summary>
-        /// If set: disable SSL and certificate validation for all Ignorance/ENet client connections.
+        /// Use the plain ENet transport for the selected custom server only.
         /// </summary>
         public bool DisableSsl { get; set; } = false;
 
@@ -29,9 +31,13 @@ namespace MultiplayerCore.Patchers
         private readonly SiraLog _logger;
 
         internal NetworkConfigPatcher(
-            SiraLog logger)
+            IGameLiftPlayerSessionProvider sessions, SiraLog logger)
         {
             _logger = logger;
+            if (sessions is CustomPlayerSessionProvider custom)
+                custom.Server = this;
+            else
+                _logger.Error("MultiplayerCore session provider is missing");
         }
 
         /// <summary>
@@ -40,7 +46,8 @@ namespace MultiplayerCore.Patchers
         public void UseCustomApiServer(string graphUrl, string? statusUrl, int? maxPartySize = null,
             string? quickPlaySetupUrl = null, bool disableSsl = true)
         {
-            quickPlaySetupUrl = quickPlaySetupUrl ?? (statusUrl != null ? statusUrl + "/mp_override.json" : null);
+            statusUrl ??= graphUrl.TrimEnd('/') + "/status";
+            quickPlaySetupUrl ??= statusUrl.TrimEnd('/') + "/mp_override.json";
 
             _logger.Debug($"Overriding multiplayer API server (graphUrl={graphUrl}, statusUrl={statusUrl}, " +
                           $"maxPartySize={maxPartySize}, quickPlaySetupUrl={quickPlaySetupUrl})");
@@ -66,35 +73,65 @@ namespace MultiplayerCore.Patchers
             DisableSsl = false;
         }
 
-        [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.graphUrl), AffinityMethodType.Getter)]
-        private void GetGraphUrl(ref string __result)
-        {
-            if (!IsOverridingApi)
-                return;
+        private static readonly System.Net.Http.HttpClient Reader =
+            new(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+            { Timeout = System.TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 262144 };
 
-            __result = GraphUrl!;
+        [AffinityPrefix]
+        [AffinityPatch(typeof(MultiplayerStatusModel), "GetMultiplayerStatusAsyncInternal")]
+        private bool ReadServerStatus(ref System.Threading.Tasks.Task<MultiplayerStatusData> __result)
+        {
+            if (!IsOverridingApi || MasterServerStatusUrl == null) return true;
+            __result = ReadStatusAsync(MasterServerStatusUrl);
+            return false;
         }
 
-        [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.multiplayerStatusUrl),
-            AffinityMethodType.Getter)]
-        private void GetMasterServerStatusUrl(ref string __result)
+        private static async System.Threading.Tasks.Task<MultiplayerStatusData> ReadStatusAsync(string url)
         {
-            if (MasterServerStatusUrl == null)
-                return;
+            var json = await Reader.GetStringAsync(url);
+            var data = Newtonsoft.Json.JsonConvert.DeserializeObject<Models.MpStatusData>(json);
+            if (data == null)
+                throw new System.InvalidOperationException("Server returned invalid status data.");
+            data.useGamelift = true;
+            data.useLocalServer = false;
+            return data;
+        }
 
-            __result = MasterServerStatusUrl!;
+        [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.useLocalServer), AffinityMethodType.Getter)]
+        private void SelectService(ref bool __result)
+        {
+            if (IsOverridingApi) __result = false;
+        }
+
+        [AffinityPrefix]
+        [AffinityPatch(typeof(IgnoranceClient), "Start")]
+        private void SelectTransport(IgnoranceClient __instance)
+        {
+            if (!IsOverridingApi || !DisableSsl) return;
+            __instance.UseSsl = false;
+            _logger.Info("Custom multiplayer server selected plain ENet");
+        }
+
+        // The 1.47 identity includes new game-specific data. Older BeatTogether
+        // hosts can miss the initial flags. Publish the actual lobby state via
+        // the game's normal standalone update once the lobby is active.
+        [AffinityPostfix]
+        [AffinityPatch(typeof(GameServerLobbyFlowCoordinator), nameof(GameServerLobbyFlowCoordinator.GetInitialGameState))]
+        private void PublishLobbyState(GameServerLobbyFlowCoordinator __instance)
+        {
+            if (!IsOverridingApi) return;
+            var manager = __instance._unifiedNetworkPlayerModel.connectedPlayerManager;
+            if (manager == null || !manager.isConnected ||
+                !(manager.localPlayer is BeatSaberConnectedPlayer local) || !local.HasState("in_menu"))
+                return;
+            manager.SendImmediately(local.GetPlayerStatePacket(), false);
+            _logger.Debug("Sent current player state on entering the lobby");
         }
 
         [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.maxPartySize), AffinityMethodType.Getter)]
         private void GetMaxPartySize(ref int __result)
         {
-            if (MaxPartySize == null)
-            {
-                __result = OfficialMaxPartySize;
-                return;
-            }
-
-            __result = MaxPartySize.Value;
+            if (MaxPartySize.HasValue) __result = MaxPartySize.Value;
         }
 
         [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.quickPlaySetupUrl), AffinityMethodType.Getter)]
@@ -133,41 +170,5 @@ namespace MultiplayerCore.Patchers
             __result = MultiplayerPort.Value;
         }
 
-        [AffinityPatch(typeof(NetworkConfigSO), nameof(NetworkConfigSO.forceGameLift), AffinityMethodType.Getter)]
-        private void GetForceGameLift(ref bool __result)
-        {
-            // If we're overriding the API, the game should always use GameLift connection manager flow
-            __result = !IsOverridingApi;
-        }
-
-        [AffinityPrefix]
-        [AffinityPatch(typeof(UnifiedNetworkPlayerModel),
-            nameof(UnifiedNetworkPlayerModel.SetActiveNetworkPlayerModelType))]
-        private void PrefixSetActiveNetworkPlayerModelType(
-            ref UnifiedNetworkPlayerModel.ActiveNetworkPlayerModelType activeNetworkPlayerModelType)
-        {
-            if (!IsOverridingApi)
-                return;
-
-            // If we're overriding the API, the game should always use GameLift connection manager flow
-            activeNetworkPlayerModelType = UnifiedNetworkPlayerModel.ActiveNetworkPlayerModelType.GameLift;
-        }
-
-        [AffinityPrefix]
-        [AffinityPatch(typeof(ClientCertificateValidator), "ValidateCertificateChainInternal")]
-        private bool ValidateCertificateChain()
-        {
-            return !IsOverridingApi;
-        }
-        
-        [AffinityPrefix]
-        [AffinityPatch(typeof(IgnoranceClient), "Start")]
-        private void PrefixIgnoranceClientStart(IgnoranceClient __instance)
-        {
-            if (DisableSsl)
-                __instance.UseSsl = false;
-            if (IsOverridingApi)
-                __instance.ValidateCertificate = false;
-        }
     }
 }

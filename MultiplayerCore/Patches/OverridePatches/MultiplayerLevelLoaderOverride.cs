@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using MultiplayerCore.Objects;
 using System;
 using System.Collections.Generic;
@@ -52,7 +52,7 @@ namespace MultiplayerCore.Patches.OverridePatches
 					|| !p.HasState("wants_to_play_next_level") // doesn't want to play (spectator)
 				);
 
-				if (!allPlayersReady)
+				if (!allPlayersReady || !instance.HostStarted())
 					return false;
 
 				instance._logger.Debug($"All players finished loading");

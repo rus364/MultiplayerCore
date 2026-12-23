@@ -50,12 +50,14 @@ namespace MultiplayerCore.Objects
         public void Initialize()
         {
             _checker.Menu = this;
+            _loader._rpcManager.setMultiplayerGameStateEvent += _loader.OnHostState;
             _loader._sessionManager.disconnectedEvent += OnDisconnected;
             SongCore.Loader.SongsLoadedEvent += OnSongsLoaded;
         }
 
         public void Dispose()
         {
+            _loader._rpcManager.setMultiplayerGameStateEvent -= _loader.OnHostState;
             SongCore.Loader.SongsLoadedEvent -= OnSongsLoaded;
             _loader._sessionManager.disconnectedEvent -= OnDisconnected;
             if (_checker.Menu == this)

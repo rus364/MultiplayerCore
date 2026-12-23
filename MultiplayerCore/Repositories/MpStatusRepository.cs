@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using MultiplayerCore.Models;
 using SiraUtil.Affinity;
@@ -14,6 +14,7 @@ namespace MultiplayerCore.Repositories
     /// </summary>
     public class MpStatusRepository : IAffinity
     {
+        private readonly MultiplayerCore.Patchers.NetworkConfigPatcher _server;
         private readonly INetworkConfig _networkConfig;
         private readonly SiraLog _logger;
         
@@ -22,9 +23,10 @@ namespace MultiplayerCore.Repositories
         
         public event Action<string, MpStatusData>? statusUpdatedForUrlEvent;
 
-        internal MpStatusRepository(INetworkConfig networkConfig, SiraLog logger)
+        internal MpStatusRepository(MultiplayerCore.Patchers.NetworkConfigPatcher server, INetworkConfig networkConfig, SiraLog logger)
         {
             _networkConfig = networkConfig;
+            _server = server;
             _logger = logger;
             
             _statusByUrl = new();
@@ -35,7 +37,7 @@ namespace MultiplayerCore.Repositories
         
         internal void ReportStatus(MpStatusData statusData)
         {
-            var statusUrl =  _networkConfig.multiplayerStatusUrl;
+            var statusUrl =  (_server.MasterServerStatusUrl ?? _networkConfig.graphApiBaseUrl);
             _statusByUrl[statusUrl] = statusData;
             RaiseUpdateEvent(statusUrl, statusData);
         }

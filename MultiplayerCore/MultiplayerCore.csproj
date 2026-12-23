@@ -361,4 +361,8 @@
     </PropertyGroup>
     <Message Text="Version $(InformationalVersion)" Importance="high" />
   </Target>
+  <ItemGroup>
+    <Compile Remove="Patches\PlatformAuthenticationTokenProviderPatch.cs;Patches\GraphAPIClientPatch.cs;Patches\LoggingPatch.cs;Patches\MultiplayerStatusModelPatch.cs" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
 </Project>
