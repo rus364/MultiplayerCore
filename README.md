@@ -1,3 +1,6 @@
+> [!NOTE]
+> **Beat Saber PC 1.47.0 compatibility** is available on the [compat/bs-1.47.0 branch](https://github.com/rus364/MultiplayerCore/tree/compat/bs-1.47.0) of this fork. Use the matching [BeatTogether port](https://github.com/rus364/BeatTogether/tree/compat/bs-1.47.0). The BeatTogether connection sends a temporary Steam ticket over HTTP without TLS. A private lobby and song startup were tested with one Steam player.
+
 # MultiplayerCore (Steam/PC-Only) [![Build](https://github.com/Goobwabber/MultiplayerCore/workflows/Build/badge.svg?event=push)](https://github.com/Goobwabber/MultiplayerCore/actions?query=workflow%3ABuild+branch%3Amain)
 A Beat Saber mod that implements core custom multiplayer functionality. This is a core mod and doesn't really add anything to the game without a custom server to support it's features. I Recommend [BeatTogether](https://github.com/BeatTogether/BeatTogether).
 
