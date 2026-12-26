@@ -39,7 +39,7 @@ namespace MultiplayerCore.Patches
 			if (gameplaySetupData != null && beatmapLevelData == null && !string.IsNullOrWhiteSpace(levelHash))
 			{
 				Plugin.Logger.Info($"No LevelData for custom level {levelHash} running patch for spectator");
-				var packet = _playersDataModel.FindLevelPacket(levelHash!, gameplaySetupData.beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree"));
+				var packet = _playersDataModel.FindLevelPacket(levelHash!, gameplaySetupData.beatmapKey.characteristic.SerializedName());
 				Task<MpBeatmap?>? levelTask = null;
 				if (packet != null)
 				{
@@ -86,7 +86,7 @@ namespace MultiplayerCore.Patches
 			{
 				IPA.Utilities.Async.UnityMainThreadTaskScheduler.Factory.StartNew<Task>(async () =>
 				{
-					var packet = NoLevelSpectatorPatch._playersDataModel?.FindLevelPacket(hash!, beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree"));
+					var packet = NoLevelSpectatorPatch._playersDataModel?.FindLevelPacket(hash!, beatmapKey.characteristic.SerializedName());
 					BeatmapLevel? beatmapLevel = packet != null ? NoLevelSpectatorPatch._mpBeatmapLevelProvider.GetBeatmapFromPacket(packet)?
 						.MakeBeatmapLevel(beatmapKey, NoLevelSpectatorPatch._mpBeatmapLevelProvider.MakeBeatSaverPreviewMediaData(hash!)) : null;
 					if (beatmapLevel == null) beatmapLevel = (await NoLevelSpectatorPatch._mpBeatmapLevelProvider.GetBeatmap(hash!))?

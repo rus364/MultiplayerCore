@@ -134,7 +134,7 @@ namespace MultiplayerCore.UI
             if (_playersDataModel is MpPlayersDataModel mpPlayersDataModel)
             {
                 var levelHash = Utilities.HashForLevelID(levelId);
-                var packet = levelHash == null ? null : mpPlayersDataModel.FindLevelPacket(levelHash, key.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree"));
+                var packet = levelHash == null ? null : mpPlayersDataModel.FindLevelPacket(levelHash, key.characteristic.SerializedName());
                 if (packet != null) // we have a packet to set info from
                 {
                     SetRequirementsFromPacket(packet, key.difficulty);

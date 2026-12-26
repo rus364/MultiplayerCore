@@ -3,7 +3,7 @@
   "id": "MultiplayerCore",
   "name": "MultiplayerCore",
   "author": "Goobwabber",
-  "version": "1.6.3+bs.1.47.0.local2",
+  "version": "1.6.3+bs.1.47.0.local3",
   "description": "Adds custom songs to Beat Saber Multiplayer.",
   "gameVersion": "1.47.0",
   "dependsOn": {

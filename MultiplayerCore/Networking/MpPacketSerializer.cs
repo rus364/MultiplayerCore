@@ -10,16 +10,18 @@ namespace MultiplayerCore.Networking
 {
     public class MpPacketSerializer : INetworkPacketSubSerializer<IBeatSaberConnectedPlayer>, IInitializable, IDisposable
     {
-        public INetworkPacketProcessedHandler<IBeatSaberConnectedPlayer> PacketProcessedHandler { get; set; } = null!; private const int ID = 100;
+        public INetworkPacketProcessedHandler<IBeatSaberConnectedPlayer> PacketProcessedHandler { get; set; } = null!;
 
-        private Dictionary<string, Action<NetDataReader, int, IConnectedPlayer>> packetHandlers = new();
+        private const int ID = 100;
+
+        private Dictionary<string, Action<NetDataReader, int, IBeatSaberConnectedPlayer>> packetHandlers = new();
         private List<Type> registeredTypes = new();
 
         private readonly BeatSaberMultiplayerSessionManager _sessionManager;
         private readonly SiraLog _logger;
 
         internal MpPacketSerializer(
-            IBeatSaberMultiplayerSessionManager sessionManager, 
+            IBeatSaberMultiplayerSessionManager sessionManager,
             SiraLog logger)
         {
             _sessionManager = (sessionManager as BeatSaberMultiplayerSessionManager)!;
@@ -61,12 +63,13 @@ namespace MultiplayerCore.Networking
             length -= reader.Position - prevPosition;
             prevPosition = reader.Position;
 
-            Action<NetDataReader, int, IConnectedPlayer> action;
+            Action<NetDataReader, int, IBeatSaberConnectedPlayer> action;
             if (packetHandlers.TryGetValue(packetId, out action) && action != null)
             {
                 try
                 {
                     action(reader, length, data);
+                    PacketProcessedHandler?.HandlePacketProcessed(packetId, data);
                 }
                 catch (Exception ex)
                 {
@@ -141,7 +144,7 @@ namespace MultiplayerCore.Networking
                 return packet!;
             };
 
-            packetHandlers[packetId] = delegate (NetDataReader reader, int size, IConnectedPlayer player)
+            packetHandlers[packetId] = delegate (NetDataReader reader, int size, IBeatSaberConnectedPlayer player)
             {
                 callback(deserialize(reader, size), player);
             };

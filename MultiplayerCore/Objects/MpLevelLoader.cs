@@ -104,7 +104,7 @@ namespace MultiplayerCore.Objects
                 SongCore.Collections.GetCustomLevelSongDifficultyData(key)?.additionalDifficultyData?._requirements;
             ReportLoadStatus(_rpcManager, key, ref _beatmapLevelData, required, SongCore.Collections.capabilities);
             if (_beatmapLevelData == null)
-                _logger.Warn($"Cannot play {key.levelId} ({key.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree")}, {key.difficulty})");
+                _logger.Warn($"Cannot play {key.levelId} ({key.characteristic.SerializedName()}, {key.difficulty})");
         }
 
         private static void ReportLoadStatus(IMenuRpcManager rpc, BeatmapKey key, ref IBeatmapLevelData? data,

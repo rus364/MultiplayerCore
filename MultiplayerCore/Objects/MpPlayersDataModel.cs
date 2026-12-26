@@ -80,7 +80,7 @@ namespace MultiplayerCore.Objects
             _logger.Debug($"'{player.userId}' selected song '{packet.levelHash}'.");
             
             var beatmap = _beatmapLevelProvider.GetBeatmapFromPacket(packet);
-            if (!System.Enum.TryParse<BeatmapCharacteristic>(packet.characteristicName.Replace("360Degree","Degree360").Replace("90Degree","Degree90"), out var characteristic)) return;
+            if (!BeatmapCharacteristicExtensions.BeatmapCharacteristicFromSerializedName(packet.characteristicName, out var characteristic)) return;
 
             PutPlayerPacket(player.userId, packet);
             base.SetPlayerBeatmapLevel(player.userId, new BeatmapKey(beatmap.LevelID, GameplayType.BeatSaber, characteristic, packet.difficulty));
@@ -135,7 +135,7 @@ namespace MultiplayerCore.Objects
             {
                 // Preserve our accepted chart when the recommending player moves on.
                 // Rebuild only when the stored packet describes a different key.
-                var characteristic = beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree");
+                var characteristic = beatmapKey.characteristic.SerializedName();
                 packet = GetPlayerPacket(localUserId);
                 if (packet == null || !string.Equals(packet.levelHash, levelHash, StringComparison.OrdinalIgnoreCase)
                     || packet.characteristicName != characteristic)
@@ -168,6 +168,11 @@ namespace MultiplayerCore.Objects
             _logger.Debug($"Putting packet for player {playerId} with levelHash: {packet.levelHash}");
             _lastPlayerBeatmapPackets[playerId] = packet;
         }
+
+        internal IEnumerable<MpBeatmapPacket> PacketsFor(string hash) =>
+            _lastPlayerBeatmapPackets.Where(pair => _playersData.ContainsKey(pair.Key) &&
+                string.Equals(pair.Value.levelHash, hash, StringComparison.OrdinalIgnoreCase))
+                .Select(pair => pair.Value);
 
         public MpBeatmapPacket? FindLevelPacket(string levelHash)
             => FindLevelPacket(levelHash, null);

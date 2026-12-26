@@ -35,7 +35,7 @@ namespace MultiplayerCore.Patchers
             var levelHash = Utilities.HashForLevelID(beatmapKey.levelId);
             if (string.IsNullOrWhiteSpace(levelHash)) return true;
 
-            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree"));
+            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.characteristic.SerializedName());
 
             __instance.StartCoroutine(SetBeatmapCoroutine(__instance, beatmapKey, levelHash!, packet));
 			return false;
@@ -52,7 +52,7 @@ namespace MultiplayerCore.Patchers
             var levelHash = Utilities.HashForLevelID(beatmapKey.levelId);
             if (string.IsNullOrWhiteSpace(levelHash)) return true;
 
-            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree"));
+            var packet = _mpPlayersDataModel.FindLevelPacket(levelHash!, beatmapKey.characteristic.SerializedName());
 
             __instance.StartCoroutine(SetBeatmapCoroutine(__instance, beatmapKey, levelHash!, packet));
 			return false;
@@ -121,8 +121,8 @@ namespace MultiplayerCore.Patchers
 				false,
 				mpBeatmap.LevelID,
 				mpBeatmap.SongName,
-				mpBeatmap.SongAuthorName,
-				mpBeatmap.SongSubName,
+				songSubName: mpBeatmap.SongSubName,
+				songAuthorName: mpBeatmap.SongAuthorName,
 				new[] { mpBeatmap.LevelAuthorName },
 				Array.Empty<string>(),
 				mpBeatmap.BeatsPerMinute,

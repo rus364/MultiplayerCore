@@ -252,7 +252,7 @@ namespace MultiplayerCore.UI
 				_beatmapLevelProvider.GetBeatmap(levelHash).ContinueWith(levelTask =>
 				{
 					if (!_currentBeatmapKey.Equals(beatmapKey)) return;
-					var characteristic = beatmapKey.characteristic.ToString().Replace("Degree360","360Degree").Replace("Degree90","90Degree");
+					var characteristic = beatmapKey.characteristic.SerializedName();
 					if (levelTask.Status == System.Threading.Tasks.TaskStatus.RanToCompletion && levelTask.Result != null &&
 						levelTask.Result.Requirements.TryGetValue(characteristic, out var difficulties) && difficulties.Count > 0)
 					{
